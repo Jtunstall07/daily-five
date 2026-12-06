@@ -296,8 +296,8 @@ def record_take(bid, i, text, voice, path):
             fixed = os.path.join(TMP, f"{bid}_{i}_c.wav"); cut_wav(wav, spans, fixed); wav = fixed
         d = dur(wav); cps = len(text) / max(d, 0.1)
         ok = 11.0 <= cps <= 19.5
-        print(f"  take {i}: {d:.0f}s, {cps:.1f} chars/s{'' if ok else ' (rejected, retrying)' if attempt == 0 else ' (kept after retry)'}", flush=True)
-        if ok or attempt == 1:
+        print(f"  take {i}: {d:.0f}s, {cps:.1f} chars/s{'' if ok else ' (rejected, retrying)' if attempt == 0 else ' (rejected again, will retry another day)'}", flush=True)
+        if ok:  # never keep a take at the wrong speed: a bad take ruins the whole book
             run("ffmpeg", "-y", "-loglevel", "error", "-i", wav, "-c:a", "flac", path); return True
     return False
 
@@ -332,6 +332,10 @@ def book(b, voice):
     rec = recognise(mp4)
     marks, st, matched = timings(b, rec, dur(mp4), gap_ends(mp4)); marks[0] = 0.0
     if matched < 0.5: raise RuntimeError(f"narration does not match the text ({matched:.0%} of words heard)")
+    for i, p in enumerate(paths):  # last guard: every take must still be at a normal speaking speed
+        c = len(take_text(ts[i])) / max(dur(p), 0.1)
+        if not 10.0 <= c <= 20.0:
+            os.remove(p); raise RuntimeError(f"take {i} is at {c:.1f} chars/s; removed so it is recorded again")
     json.dump({"marks": marks, "dur": round(dur(mp4), 2), "st": st, "voice": voice, "rec": "short", "model": MODEL,
                "takes": len(ts), "matched": round(matched, 3)}, open(os.path.join(OUT, bid + ".json"), "w"))
     for x in paths:
