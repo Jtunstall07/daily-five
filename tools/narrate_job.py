@@ -285,7 +285,36 @@ def cut_wav(src, spans, dst):
     run("ffmpeg", "-y", "-loglevel", "error", "-i", src, "-af", f"aselect='{expr}',asetpts=N/SR/TB", "-ac", "1", "-ar", "24000", dst)
 
 def record_take(bid, i, text, voice, path):
-    """One request (two if the first take is bad). Returns once a checked take is saved at path."""
+    """One request (two if the first take is bad). Returns once a checked take is saved at path.
+    A take that spans a chapter break and has failed before is recorded as separate parts instead,
+    because the voices tend to stop at a heading in the middle of a request."""
+    rej_p = os.path.join(CACHE, "rejects.json")
+    rej = json.load(open(rej_p)) if os.path.exists(rej_p) else {}
+    name = os.path.basename(path)
+    if "\n\n\n" in text and rej.get(name):
+        return record_split(bid, i, text, voice, path)
+    if record_whole(bid, i, text, voice, path): return True
+    if used < MAXREQ:  # both attempts were checked and rejected (not just out of requests)
+        rej[name] = rej.get(name, 0) + 1; json.dump(rej, open(rej_p, "w"))
+        if "\n\n\n" in text: return record_split(bid, i, text, voice, path)
+    return False
+
+def record_split(bid, i, text, voice, path):
+    parts = text.split("\n\n\n"); files = []
+    for k, part in enumerate(parts):
+        f = os.path.join(CACHE, f"{os.path.basename(path)[:-5]}_p{k}.flac")
+        if not os.path.exists(f) and not record_whole(bid, f"{i}p{k}", part, voice, f): return False
+        files.append(f)
+    sil = os.path.join(TMP, f"sil{GAP_CHAPTER}.flac")
+    run("ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono", "-t", str(GAP_CHAPTER), "-c:a", "flac", sil)
+    seq = [x for f in files for x in (f, sil)][:-1]
+    lf = os.path.join(TMP, f"{bid}_{i}_parts.txt"); open(lf, "w").write("".join(f"file '{os.path.abspath(x)}'\n" for x in seq))
+    run("ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lf, "-c:a", "flac", path)
+    for f in files: os.remove(f)
+    print(f"  take {i}: recorded in {len(files)} parts at the chapter break", flush=True)
+    return True
+
+def record_whole(bid, i, text, voice, path):
     global used
     for attempt in range(2):
         if used >= MAXREQ: return False
