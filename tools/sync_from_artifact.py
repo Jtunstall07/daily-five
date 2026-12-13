@@ -39,7 +39,13 @@ def main():
         if not bid or bid in builtin or not isinstance(b.get("ch"), list): continue
         mp4 = os.path.join(a.media, bid + ".mp4")
         if not os.path.exists(mp4) and not os.path.exists(os.path.join(ROOT, "audio", bid + ".mp4")):
-            skipped.append(bid + " (no audio)"); continue
+            if b.get("audioUrl"):  # recorded in the artifact but not downloaded this run: try again next run
+                skipped.append(bid + " (no audio)"); continue
+            # not recorded yet: publish the text now; the app reads it with the phone's own voice
+            b["id"] = bid
+            for k in ("audioUrl", "marks", "st", "adur", "srcAudio", "recapUrl", "sceneFile"): b.pop(k, None)
+            json.dump(b, open(os.path.join(ROOT, "data", "books", bid + ".json"), "w"), ensure_ascii=False)
+            books[bid] = b.get("added", ""); added.append(bid + " (text only)"); continue
         dst = os.path.join(ROOT, "audio", bid + ".mp4")
         if os.path.exists(mp4): shutil.copyfile(mp4, dst)
         b["id"] = bid
@@ -63,6 +69,7 @@ def main():
         mp4 = os.path.join(a.media, vid + ".mp4")
         dst = os.path.join(ROOT, "voices", vid + ".mp4")
         if os.path.exists(mp4): os.makedirs(os.path.dirname(dst), exist_ok=True); shutil.copyfile(mp4, dst)
+        elif vid in ix["voices"]: continue  # no new recording: keep the timings that match the audio already here
         if not os.path.exists(dst): skipped.append(vid + " (no voice audio)"); continue
         ix["voices"][vid] = {"audio": f"voices/{vid}.mp4?v={md5(dst)}", "marks": v["marks"], "dur": v.get("dur"),
                              "st": v.get("st"), "voice": v.get("voice"),
