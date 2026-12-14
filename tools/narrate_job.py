@@ -318,10 +318,22 @@ def record_whole(bid, i, text, voice, path):
     global used
     for attempt in range(2):
         if used >= MAXREQ: return False
-        raw = os.path.join(TMP, f"{bid}_{i}_raw.wav"); tts(text, voice, raw); used += 1
-        wav = os.path.join(TMP, f"{bid}_{i}_n.wav"); norm(raw, wav)
+        raw = os.path.join(TMP, f"{bid}_{i}_raw.wav")
+        wav = os.path.join(TMP, f"{bid}_{i}_n.wav")
+        try:
+            tts(text, voice, raw)
+        finally:
+            used += 1
+        try:
+            norm(raw, wav)
+            if dur(wav) < 3.0: raise RuntimeError("almost no audio")
+        except Exception as e:  # an empty or unreadable reply is just a bad take
+            print(f"  take {i}: unreadable audio from the service ({str(e)[:60]}), rejected", flush=True); continue
         spans = preamble_spans(recognise(wav))
         if spans:
+            total = dur(wav); spoken = total - sum(min(b2, total) - a for a, b2 in spans)
+            if spoken < 3.0:  # the voice only read out its instructions: count it as a bad take
+                print(f"  take {i}: only the style instructions were spoken (rejected)", flush=True); continue
             fixed = os.path.join(TMP, f"{bid}_{i}_c.wav"); cut_wav(wav, spans, fixed); wav = fixed
         d = dur(wav); cps = len(text) / max(d, 0.1)
         ok = 11.0 <= cps <= 19.5
