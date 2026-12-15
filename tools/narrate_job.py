@@ -326,7 +326,9 @@ def record_whole(bid, i, text, voice, path):
             used += 1
         try:
             norm(raw, wav)
-            if dur(wav) < 3.0: raise RuntimeError("almost no audio")
+            dw = dur(wav)
+            if dw < 3.0: raise RuntimeError("almost no audio")
+            if dw > max(240.0, len(text) / 6.0): raise RuntimeError(f"{dw:.0f}s of audio for {len(text)} characters")
         except Exception as e:  # an empty or unreadable reply is just a bad take
             print(f"  take {i}: unreadable audio from the service ({str(e)[:60]}), rejected", flush=True); continue
         spans = preamble_spans(recognise(wav))
