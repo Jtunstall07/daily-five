@@ -1,1 +1,1 @@
-{"w8d3": {"model": "gemini-3.8-flash-lite-tts", "voice": "Aoede"}, "w8d4": {"model": "gemini-2.5-flash-preview-tts", "voice": "Achernar"}, "w9d3": {"model": "gemini-3.8-flash-tts", "voice": "Aoede"}}
+{"w8d4": {"model": "gemini-2.5-flash-preview-tts", "voice": "Achernar"}, "w9d3": {"model": "gemini-3.8-flash-tts", "voice": "Aoede"}, "w9d1": {"model": "gemini-3.8-flash-lite-tts", "voice": "Achernar"}}
