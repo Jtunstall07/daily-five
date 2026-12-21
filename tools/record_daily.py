@@ -84,7 +84,7 @@ def main():
     os.makedirs(W, exist_ok=True)
     sh("sh", "tools/take_cache.sh", "pull", os.path.join(W, "R"))
     qs, left = queues(); print("books still to re-record:", left, flush=True)
-    done_p = os.path.join(W, "done.txt"); open(done_p, "a").close()
+    done_p = os.path.join(W, "done.txt"); open(done_p, "w").close()  # fresh each day: the queue already leaves out finished books
     k = key(); finished = []
     for m, name in LANES:
         r = sh(sys.executable, os.path.join(ROOT, "tools", "narrate_job.py"), qs[m], done_p, os.path.join(W, "out"), k,
